@@ -1078,7 +1078,11 @@ def eject_media(device: str) -> None:
 
 
 def lowest_media_speed(device: str) -> int | None:
-    """Lowest write speed the media supports on this drive (cdrdao disk-info)."""
+    """Lowest CD write speed available for this media on this drive.
+
+    cdrdao 1.2.6 does not expose per-media speeds, so fall back to the drive's
+    speed list from `cdrecord -prcap` (cdrdao's OPC still clamps to the media).
+    """
     proc = run(["cdrdao", "disk-info", "--device", device], check=False)
     text = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
     for line in text.splitlines():
@@ -1086,7 +1090,14 @@ def lowest_media_speed(device: str) -> int | None:
             speeds = [int(s) for s in re.findall(r"(\d+)\s*X", line, re.IGNORECASE)]
             if speeds:
                 return min(speeds)
-    return None
+    if shutil.which("cdrecord") is None:
+        return None
+    proc = run(["cdrecord", "-prcap", f"dev={device}"], check=False)
+    text = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+    speeds = [
+        int(m) for m in re.findall(r"Write speed #\s*\d+:.*?CD\s+(\d+)x", text)
+    ]
+    return min(speeds) if speeds else None
 
 
 def blank_media(device: str, mode: str, speed: int | None) -> None:
