@@ -1066,6 +1066,17 @@ def ensure_media(device: str) -> tuple[dict[str, str], bool, bool]:
     return info, is_cdrw, empty
 
 
+def media_present(device: str) -> bool:
+    """True when a readable disc is in the drive (cdrdao reports emptiness)."""
+    proc = run(["cdrdao", "disk-info", "--device", device], check=False)
+    text = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+    return "CD-R empty" in text or "CD-RW empty" in text
+
+
+def eject_media(device: str) -> None:
+    run(["eject", device], check=False)
+
+
 def lowest_media_speed(device: str) -> int | None:
     """Lowest write speed the media supports on this drive (cdrdao disk-info)."""
     proc = run(["cdrdao", "disk-info", "--device", device], check=False)
@@ -1484,6 +1495,22 @@ def cmd_burn(args: argparse.Namespace) -> int:
     require_tools("cdrdao")
     if args.verify:
         require_tools("whipper")
+
+    while True:
+        if not media_present(args.device):
+            print(f"No disc in {args.device}: insert a CD-R/CD-RW to continue...")
+            time.sleep(2)
+            continue
+        info, is_cdrw, empty = ensure_media(args.device)
+        if empty:
+            break
+        if not is_cdrw:
+            print("\nDisc with content that is not CD-RW; ejecting it.")
+            print("Insert an empty CD-R or a CD-RW.")
+            eject_media(args.device)
+            time.sleep(2)
+            continue
+        break  # CD-RW with content: the blank flow below handles it
 
     explicit_out = args.out is not None
     if explicit_out:
