@@ -20,6 +20,12 @@ track  9: rip accurate     (confidence  13 of  14) v1 [b1644314], v2 [76a97068],
 Example with the album *Infected Mushroom - The Gathering*, previously ripped
 from the original CD with Whipper.
 
+Note: when the last track does not end on silence, the copy is still
+bit-exact, but the disc may not be recognized by AccurateRip because the
+added padding changes the disc hash. This behavior is expected and automatic
+(it exists so no real audio is ever dropped); it can be disabled with
+`--no-auto-pad` (see Typical command).
+
 ## Supported hardware
 
 - **Drives**: writers whose burned audio lands before the track boundary
