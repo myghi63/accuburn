@@ -62,27 +62,30 @@ ln -sf ~/.local/share/accuburn/bin/accuburn ~/.local/bin/accuburn
 ## Typical command
 
 ```bash
-accuburn burn --shift 6 --sox-quality ultra --speed 4 --verify --blank minimal .
+accuburn burn --shift 6 --blank minimal .
 ```
 
 - `burn`: the subcommand that assembles, blanks (if needed), burns and
-  optionally verifies (use `build` to produce WAV/CUE/TOC without touching the
-  drive, `verify` to compare an existing rip, `info` for media/drive info);
-- `--shift 6`: offset correction in stereo samples per channel; measure it with
-  `accuburn verify` if unsure;
-- `--sox-quality ultra`: quality of the sox resampler used when a track is not
-  already 44.1 kHz/16-bit/stereo (`auto` picks the best available);
-- `--speed 4`: burn speed (omit to let cdrdao choose);
-- `--verify`: rip the disc back with whipper and bit-compare against the
-  sources;
+  verifies (use `build` to produce WAV/CUE/TOC without touching the drive,
+  `verify` to compare an existing rip, `info` for media/drive info);
+- `--shift 6`: offset correction in stereo samples per channel. When omitted,
+  it is auto-detected: first from whipper's `read_offset`, then from the
+  AccurateRip drive database;
 - `--blank minimal`: fast blank of a non-empty CD-RW (`full` for a complete
-  erase, `no` to refuse non-empty media, `auto` = minimal with full fallback);
+  erase, `no` to refuse non-empty media; default `auto` = minimal with full
+  fallback, asking for confirmation before erasing);
 - `.`: the FLACs to burn, in the current directory.
 
-Other useful flags: `--gap`/`--tail` (silence between/after tracks),
-`--no-auto-pad` (never extend the tail — exact TOC replicas), `--cue` (reuse
-titles/ISRCs/order from a whipper CUE), `--device`, `--out`/`--keep`, and
-`--title`/`--artist`/`--date`/`--genre`/`--upc` overrides.
+Sensible defaults: verification is ON (set `--no-verify` to skip it), burn
+speed is the lowest available for the media, and `--sox-quality` defaults to
+`ultra`. If the drive has no disc, accuburn asks you to insert a CD-R/CD-RW;
+a disc with content that is not CD-RW is ejected with instructions.
+
+Other useful flags: `--speed` (override the burn speed), `--gap`/`--tail`
+(silence between/after tracks), `--no-auto-pad` (never extend the tail — exact
+TOC replicas), `--cue` (reuse titles/ISRCs/order from a whipper CUE),
+`--device`, `--out`/`--keep`, and `--title`/`--artist`/`--date`/`--genre`/
+`--upc` overrides.
 
 ## Development status
 
