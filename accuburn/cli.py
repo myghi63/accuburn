@@ -1066,6 +1066,18 @@ def ensure_media(device: str) -> tuple[dict[str, str], bool, bool]:
     return info, is_cdrw, empty
 
 
+def lowest_media_speed(device: str) -> int | None:
+    """Lowest write speed the media supports on this drive (cdrdao disk-info)."""
+    proc = run(["cdrdao", "disk-info", "--device", device], check=False)
+    text = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+    for line in text.splitlines():
+        if "supported write speeds" in line.lower():
+            speeds = [int(s) for s in re.findall(r"(\d+)\s*X", line, re.IGNORECASE)]
+            if speeds:
+                return min(speeds)
+    return None
+
+
 def blank_media(device: str, mode: str, speed: int | None) -> None:
     cmd = ["cdrdao", "blank", "--device", device, "--blank-mode", mode]
     if speed is not None:
@@ -1503,6 +1515,11 @@ def cmd_burn(args: argparse.Namespace) -> int:
         )
         print_build_summary(result)
 
+        speed = args.speed
+        if speed is None:
+            speed = lowest_media_speed(args.device)
+            if speed is not None:
+                print(f"\nUsing the lowest available speed ({speed}x) for this media.")
         info, is_cdrw, empty = ensure_media(args.device)
         if not empty:
             if args.blank == "no":
@@ -1513,11 +1530,11 @@ def cmd_burn(args: argparse.Namespace) -> int:
                 confirm_blank(args.device, info)
             mode = "minimal" if args.blank == "auto" else args.blank
             print(f"\nBlanking CD-RW ({mode})...")
-            blank_media(args.device, mode, args.speed)
+            blank_media(args.device, mode, speed)
             info, is_cdrw, empty = ensure_media(args.device)
             if not empty and mode == "minimal":
                 print("Minimal blank was not enough; doing a full blank...")
-                blank_media(args.device, "full", args.speed)
+                blank_media(args.device, "full", speed)
                 info, is_cdrw, empty = ensure_media(args.device)
             if not empty:
                 raise Flac2CdError("could not make the CD-RW empty")
@@ -1525,7 +1542,7 @@ def cmd_burn(args: argparse.Namespace) -> int:
         if args.overburn:
             print("\nOverburn enabled (cdrdao --overburn).")
         print(f"\nBurning to {args.device}...")
-        burn_toc(args.device, result.toc, args.speed, overburn=args.overburn)
+        burn_toc(args.device, result.toc, speed, overburn=args.overburn)
 
         if args.verify:
             rip_dir = out_dir / "rip"
