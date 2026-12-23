@@ -1312,8 +1312,8 @@ def add_build_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--no-convert", action="store_true",
                         help="do not convert: abort if any track is not 44.1 kHz/16-bit/stereo")
     parser.add_argument("--sox-quality", choices=("auto", "high", "very-high", "ultra"),
-                        default="auto",
-                        help="sox rate quality (default: auto = ultra if available, else very-high)")
+                        default="ultra",
+                        help="sox rate quality (default: ultra; auto = ultra if available, else very-high)")
 
 
 def make_out_dir(path: str | None) -> Path:
@@ -1528,8 +1528,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_verify.add_argument("--no-convert", action="store_true",
                           help="do not convert sources outside 44.1 kHz/16-bit/stereo")
     p_verify.add_argument("--sox-quality", choices=("auto", "high", "very-high", "ultra"),
-                          default="auto",
-                          help="sox rate quality (default: auto)")
+                          default="ultra",
+                          help="sox rate quality (default: ultra)")
     p_verify.set_defaults(func=cmd_verify)
 
     p_info = sub.add_parser("info", help="show media and drive speeds")
