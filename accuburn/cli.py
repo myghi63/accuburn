@@ -1493,8 +1493,14 @@ def cmd_burn(args: argparse.Namespace) -> int:
     if cue_meta:
         files = files_from_cue(cue_meta, files)
     require_tools("cdrdao")
-    if args.verify:
+    verify = not args.no_verify
+    if verify:
         require_tools("whipper")
+        if whipper_read_offset() is None:
+            raise Flac2CdError(
+                "verification needs whipper with a configured read_offset; "
+                "set it in ~/.config/whipper/whipper.conf or pass --no-verify"
+            )
 
     while True:
         if not media_present(args.device):
@@ -1571,7 +1577,7 @@ def cmd_burn(args: argparse.Namespace) -> int:
         print(f"\nBurning to {args.device}...")
         burn_toc(args.device, result.toc, speed, overburn=args.overburn)
 
-        if args.verify:
+        if verify:
             rip_dir = out_dir / "rip"
             print(f"\nRipping back to {rip_dir} (whipper)...")
             whipper_rip(args.device, rip_dir)
@@ -1672,8 +1678,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="allow exceeding the media's nominal capacity (cdrdao --overburn)")
     p_burn.add_argument("--blank", choices=("auto", "minimal", "full", "no"), default="auto",
                         help="CD-RW blanking (default: auto)")
-    p_burn.add_argument("--verify", action="store_true",
-                        help="rip with whipper and bit-compare")
+    p_burn.add_argument("--no-verify", action="store_true",
+                        help="skip the whipper rip and bit-compare (on by default; "
+                             "requires whipper with a configured read_offset)")
     p_burn.add_argument("--yes", action="store_true", help="do not ask before blanking")
     p_burn.add_argument("--keep", action="store_true", help="keep WAV/CUE/TOC/rip after burning")
     p_burn.add_argument("--out", metavar="DIR", help="explicit work directory")
