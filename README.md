@@ -1,0 +1,110 @@
+# Accuburn
+
+Everybody uses Exact Audio Copy (Windows) or Whipper (Linux) to extract audio
+from CDs with precision. Accuburn does the reverse: burn your .flac tracks from
+the current folder onto a CD-R/CD-RW easily, with precise offset correction.
+The resulting disc will usually be reported as "rip accurate" by AccurateRip.
+
+```
+track  1: rip accurate     (confidence  13 of  14) v1 [80ff4ed9], v2 [1d89c200], DB [80ff4ed9, 1d89c200]
+track  2: rip accurate     (confidence  13 of  14) v1 [8c9a8bbf], v2 [dbe3497c], DB [8c9a8bbf, dbe3497c]
+track  3: rip accurate     (confidence  13 of  14) v1 [6681e6a7], v2 [42280c7e], DB [6681e6a7, 42280c7e]
+track  4: rip accurate     (confidence  13 of  14) v1 [1d1fc0f6], v2 [500fe40b], DB [1d1fc0f6, 500fe40b]
+track  5: rip accurate     (confidence  13 of  14) v1 [299d7564], v2 [8d854724], DB [299d7564, 8d854724]
+track  6: rip accurate     (confidence  13 of  14) v1 [3e93a846], v2 [6f1b4592], DB [3e93a846, 6f1b4592]
+track  7: rip accurate     (confidence  13 of  14) v1 [5ef6abd6], v2 [e49b8ab2], DB [5ef6abd6, e49b8ab2]
+track  8: rip accurate     (confidence  13 of  14) v1 [d1cc737c], v2 [3905d9e4], DB [d1cc737c, 3905d9e4]
+track  9: rip accurate     (confidence  13 of  14) v1 [b1644314], v2 [76a97068], DB [b1644314, 76a97068]
+```
+
+Example with the album *Infected Mushroom - The Gathering*, previously ripped
+from the original CD with Whipper.
+
+## Supported hardware
+
+- **Drives**: writers whose burned audio lands before the track boundary
+  (positive read offset by convention). Example: PIONEER DVD-RW DVR-S21
+  GH24NSD5 (PA01), read offset +6 / write offset -6 -> use `--shift 6`.
+  Negative `--shift` is not supported.
+- **Media**: empty CD-R, or CD-RW (existing data can be blanked before
+  burning).
+
+## Installation
+
+System dependencies (all in the official repositories):
+
+```bash
+# Debian/Ubuntu
+sudo apt install flac sox cdrdao cue2toc whipper
+
+# Fedora (cue2toc ships inside the cdrdao package)
+sudo dnf install flac sox cdrdao whipper
+
+# Arch Linux
+sudo pacman -S flac sox cdrdao whipper
+```
+
+Then install Accuburn itself (the `verify` extra pulls numpy, needed for the
+rip comparison and the auto-pad silence check):
+
+```bash
+python3 -m venv ~/.local/share/accuburn
+~/.local/share/accuburn/bin/pip install '/path/to/accuburn[verify]'
+ln -sf ~/.local/share/accuburn/bin/accuburn ~/.local/bin/accuburn
+```
+
+## Typical command
+
+```bash
+accuburn burn --shift 6 --sox-quality ultra --speed 4 --verify --blank minimal .
+```
+
+- `burn`: the subcommand that assembles, blanks (if needed), burns and
+  optionally verifies (use `build` to produce WAV/CUE/TOC without touching the
+  drive, `verify` to compare an existing rip, `info` for media/drive info);
+- `--shift 6`: offset correction in stereo samples per channel; measure it with
+  `accuburn verify` if unsure;
+- `--sox-quality ultra`: quality of the sox resampler used when a track is not
+  already 44.1 kHz/16-bit/stereo (`auto` picks the best available);
+- `--speed 4`: burn speed (omit to let cdrdao choose);
+- `--verify`: rip the disc back with whipper and bit-compare against the
+  sources;
+- `--blank minimal`: fast blank of a non-empty CD-RW (`full` for a complete
+  erase, `no` to refuse non-empty media, `auto` = minimal with full fallback);
+- `.`: the FLACs to burn, in the current directory.
+
+Other useful flags: `--gap`/`--tail` (silence between/after tracks),
+`--no-auto-pad` (never extend the tail — exact TOC replicas), `--cue` (reuse
+titles/ISRCs/order from a whipper CUE), `--device`, `--out`/`--keep`, and
+`--title`/`--artist`/`--date`/`--genre`/`--upc` overrides.
+
+## Development status
+
+This software already works and has been tested on real hardware, but it is
+still in its early development stage. Guidelines for contributions will be
+created soon.
+
+## Dependencies
+
+Runtime:
+
+- `flac`/`metaflac` — decoding and tag reading;
+- `sox` — automatic conversion to 44.1 kHz/16-bit/stereo when needed;
+- `cdrdao` + `cue2toc` — burning (DAO) and TOC/CD-TEXT generation;
+- Python 3.10+ (stdlib only for building/burning).
+
+Optional:
+
+- `whipper` — only for `--verify` and `verify` (pulls cd-paranoia and friends);
+- `numpy` — rip comparison and the auto-pad silence check (`pip install
+  'accuburn[verify]'`); without it, auto-pad always applies and `verify`
+  refuses to run;
+- `cdrecord` — only for `accuburn info`.
+
+Calibration note: tested with Massive Attack *Protection* and Infected Mushroom
+*The Gathering* on a PIONEER DVR-S21 (PA01) with whipper at `read_offset = 6`,
+a case where the correction is `--shift 6`.
+
+## License
+
+GPL-3.0-only. See [LICENSE](LICENSE).

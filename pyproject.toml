@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "accuburn"
+version = "0.1"
+description = "Burn FLACs to audio CD (CD-DA) with offset correction, CD-TEXT and bit-exact verification"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-only" }
+keywords = ["cd-da", "audio-cd", "burning", "cdrdao", "offset-correction", "accuraterip"]
+dependencies = []
+
+[project.optional-dependencies]
+verify = ["numpy"]
+
+[project.scripts]
+accuburn = "accuburn.cli:main"
+
+[tool.setuptools]
+packages = ["accuburn"]
