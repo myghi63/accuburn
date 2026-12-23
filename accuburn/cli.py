@@ -1090,8 +1090,6 @@ def lowest_media_speed(device: str) -> int | None:
             speeds = [int(s) for s in re.findall(r"(\d+)\s*X", line, re.IGNORECASE)]
             if speeds:
                 return min(speeds)
-    if shutil.which("cdrecord") is None:
-        return None
     proc = run(["cdrecord", "-prcap", f"dev={device}"], check=False)
     text = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
     speeds = [
@@ -1503,7 +1501,7 @@ def cmd_burn(args: argparse.Namespace) -> int:
     cue_meta = read_cue(Path(args.cue)) if args.cue else None
     if cue_meta:
         files = files_from_cue(cue_meta, files)
-    require_tools("cdrdao")
+    require_tools("cdrdao", "cdrecord")
     verify = not args.no_verify
     if verify:
         require_tools("whipper")

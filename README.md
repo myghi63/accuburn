@@ -41,13 +41,13 @@ System dependencies (all in the official repositories):
 
 ```bash
 # Debian/Ubuntu
-sudo apt install flac sox cdrdao cue2toc whipper
+sudo apt install flac sox cdrdao cdrecord cue2toc whipper
 
 # Fedora (cue2toc ships inside the cdrdao package)
-sudo dnf install flac sox cdrdao whipper
+sudo dnf install flac sox cdrdao cdrecord whipper
 
 # Arch Linux
-sudo pacman -S flac sox cdrdao whipper
+sudo pacman -S flac sox cdrdao cdrecord whipper
 ```
 
 Then install Accuburn itself (the `verify` extra pulls numpy, needed for the
@@ -100,6 +100,7 @@ Runtime:
 - `flac`/`metaflac` — decoding and tag reading;
 - `sox` — automatic conversion to 44.1 kHz/16-bit/stereo when needed;
 - `cdrdao` + `cue2toc` — burning (DAO) and TOC/CD-TEXT generation;
+- `cdrecord` — media/drive speed detection (`-prcap`);
 - Python 3.10+ (stdlib only for building/burning).
 
 Optional:
@@ -107,8 +108,7 @@ Optional:
 - `whipper` — only for `--verify` and `verify` (pulls cd-paranoia and friends);
 - `numpy` — rip comparison and the auto-pad silence check (`pip install
   'accuburn[verify]'`); without it, auto-pad always applies and `verify`
-  refuses to run;
-- `cdrecord` — only for `accuburn info`.
+  refuses to run.
 
 Calibration note: tested with Massive Attack *Protection* and Infected Mushroom
 *The Gathering* on a PIONEER DVR-S21 (PA01) with whipper at `read_offset = 6`,
