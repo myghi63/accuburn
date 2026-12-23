@@ -1282,15 +1282,132 @@ def whipper_rip(device: str, rip_dir: Path) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# offset detection
+# ---------------------------------------------------------------------------
+
+def whipper_read_offset() -> int | None:
+    """read_offset configured in whipper, if any."""
+    path = Path("~/.config/whipper/whipper.conf").expanduser()
+    if not path.is_file():
+        return None
+    match = re.search(
+        r"^\s*read_offset\s*=\s*(-?\d+)\s*$",
+        path.read_text(encoding="utf-8", errors="replace"),
+        re.MULTILINE,
+    )
+    return int(match.group(1)) if match else None
+
+
+def drive_model(device: str) -> str | None:
+    """Drive model from the cdrdao disk-info banner (works without media)."""
+    proc = subprocess.run(
+        ["cdrdao", "disk-info", "--device", device],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    text = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+    for line in text.splitlines():
+        if ":" in line and "Rev:" in line:
+            model = line.split(":", 1)[1].split("Rev:")[0]
+            return " ".join(model.split())
+    return None
+
+
+def accuraterip_drive_offset(model: str) -> int | None:
+    """Offset for a drive model in the AccurateRip drive database (HTML table).
+
+    Ties are broken by submission count (the table has occasional outliers).
+    """
+    import urllib.request
+    from html.parser import HTMLParser
+
+    class _TableParser(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.rows: list[list[str]] = []
+            self._cur: list[str] | None = None
+            self._cell: str | None = None
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "tr":
+                self._cur = []
+            elif tag == "td" and self._cur is not None:
+                self._cell = ""
+
+        def handle_data(self, data):
+            if self._cell is not None:
+                self._cell += data
+
+        def handle_endtag(self, tag):
+            if tag == "td" and self._cell is not None:
+                self._cur.append(self._cell.strip())
+                self._cell = None
+            elif tag == "tr" and self._cur is not None:
+                self.rows.append(self._cur)
+                self._cur = None
+
+    req = urllib.request.Request(
+        "https://www.accuraterip.com/driveoffsets.htm",
+        headers={"User-Agent": "accuburn/0.1"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        page = resp.read().decode("windows-1252", "replace")
+    parser = _TableParser()
+    parser.feed(page)
+
+    want = re.sub(r"\s+", " ", re.sub(r"\s*-\s*", " ", model)).upper().strip()
+    best: tuple[int, int] | None = None  # (submissions, offset)
+    for row in parser.rows:
+        if len(row) < 3:
+            continue
+        name = re.sub(r"\s+", " ", re.sub(r"\s*-\s*", " ", row[0])).upper().strip()
+        if not name or not (name in want or want in name):
+            continue
+        try:
+            offset = int(row[1].lstrip("+"))
+            submissions = int(row[2])
+        except ValueError:
+            continue  # "[Purged]" or malformed
+        if best is None or submissions > best[0]:
+            best = (submissions, offset)
+    return best[1] if best else None
+
+
+def resolve_shift(device: str, shift: int | None) -> int:
+    """Resolve the burn shift: explicit value, whipper config, then AR database."""
+    if shift is not None:
+        return shift
+    offset = whipper_read_offset()
+    if offset is not None:
+        print(f"Using offset {offset} from whipper config. "
+              f"To set it manually, use --shift {offset}.")
+        return offset
+    model = drive_model(device)
+    if model:
+        try:
+            offset = accuraterip_drive_offset(model)
+        except Exception as exc:
+            raise Flac2CdError(f"AccurateRip drive database lookup failed: {exc}") from exc
+        if offset is not None:
+            print(f"Using offset {offset} from the AccurateRip drive database. "
+                  f"To set it manually, use --shift {offset}.")
+            return offset
+    raise Flac2CdError(
+        "could not detect the write offset; configure whipper's read_offset "
+        "or pass --shift manually"
+    )
+
+
+# ---------------------------------------------------------------------------
 # commands
 # ---------------------------------------------------------------------------
 
 def add_build_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("files", nargs="+", metavar="FLAC|DIR|M3U",
                         help="FLACs in the desired order, a directory or an .m3u playlist")
-    parser.add_argument("--shift", type=int, default=0, metavar="SAMPLES",
+    parser.add_argument("--shift", type=int, default=None, metavar="SAMPLES",
                         help="delay in stereo samples per 44.1 kHz channel "
-                             "(positive delays; measure with `accuburn verify`)")
+                             "(default: auto-detect from whipper config, then "
+                             "the AccurateRip drive database)")
     parser.add_argument("--gap", type=float, default=0.0, metavar="SEG",
                         help="silence between tracks, in seconds (default: 0 = gapless)")
     parser.add_argument("--tail", type=float, default=0.0, metavar="SEG",
@@ -1330,7 +1447,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     result = build_album(
         files,
         out_dir=make_out_dir(args.out),
-        shift_samples=args.shift,
+        shift_samples=resolve_shift(DEFAULT_DEVICE, args.shift),
         gap_seconds=args.gap,
         title=args.title,
         artist=args.artist,
@@ -1371,7 +1488,7 @@ def cmd_burn(args: argparse.Namespace) -> int:
         result = build_album(
             files,
             out_dir=out_dir,
-            shift_samples=args.shift,
+            shift_samples=resolve_shift(args.device, args.shift),
             gap_seconds=args.gap,
             title=args.title,
             artist=args.artist,
