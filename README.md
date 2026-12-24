@@ -69,8 +69,9 @@ Burns the FLACs in the current directory: offset auto-detected (whipper
 config, then the AccurateRip drive database), lowest media speed chosen,
 non-empty CD-RW blanked after confirmation, and the disc verified with
 whipper + bit-compare. Before burning, a pre-check identifies the layout on
-MusicBrainz and compares the source FLACs against AccurateRip; if the disc is
-recognized but the sources do not match AccurateRip, it asks to continue.
+MusicBrainz and compares the source FLACs against AccurateRip; it asks to
+continue when the sources do not match AccurateRip for a recognized disc, or
+when MusicBrainz is unavailable.
 
 | Flag | Default | Description |
 |---|---|---|

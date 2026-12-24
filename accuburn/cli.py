@@ -1642,6 +1642,19 @@ def accuraterip_check(album: AlbumInfo,
             f"{max(r.confidences[i] for r in responses for i in range(n))}).")
 
 
+def _confirm_continue(assume_yes: bool, reason: str) -> bool:
+    """Ask to continue; --yes assumes yes; non-tty aborts with guidance."""
+    if assume_yes:
+        print(f"Continuing (--yes): {reason}.")
+        return True
+    if not sys.stdin.isatty():
+        raise Flac2CdError(
+            f"{reason}; re-run interactively or pass --yes to continue anyway"
+        )
+    answer = input(f"{reason}. Continue anyway? [y/N] ").strip().lower()
+    return answer in {"y", "yes", "s", "sim"}
+
+
 def precheck_disc(album: AlbumInfo, verify_paths: Sequence[Path],
                   assume_yes: bool) -> None:
     """Automatic pre-burn identification: MusicBrainz + AccurateRip.
@@ -1652,8 +1665,11 @@ def precheck_disc(album: AlbumInfo, verify_paths: Sequence[Path],
     """
     releases = musicbrainz_lookup(album)
     if releases is None:
-        print("\nPre-check: MusicBrainz unavailable; continuing.",
-              file=sys.stderr)
+        print("\nMusicBrainz unavailable.", file=sys.stderr)
+        if not _confirm_continue(assume_yes,
+                                 "MusicBrainz is unavailable; cannot verify "
+                                 "the album against a real release"):
+            raise Flac2CdError("canceled by user")
     elif releases:
         shown = "; ".join(
             f"{title} ({date}, {country})" if date or country else title
@@ -1667,17 +1683,10 @@ def precheck_disc(album: AlbumInfo, verify_paths: Sequence[Path],
     print(message)
 
     if status == "mismatch" and releases:
-        if assume_yes:
-            print("Continuing (--yes).")
-            return
-        if not sys.stdin.isatty():
-            raise Flac2CdError(
-                "sources do not match AccurateRip for a recognized disc; "
-                "re-run interactively or pass --yes to continue anyway"
-            )
-        answer = input("The sources do not match AccurateRip for this real "
-                       "CD. Continue anyway? [y/N] ").strip().lower()
-        if answer not in {"y", "yes", "s", "sim"}:
+        if not _confirm_continue(
+            assume_yes,
+            "the sources do not match AccurateRip for this recognized disc",
+        ):
             raise Flac2CdError("canceled by user")
 
 
