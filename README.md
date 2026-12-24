@@ -81,8 +81,8 @@ whipper + bit-compare.
 | `--gap` / `--tail` SEG | 0 | Silence between / after tracks |
 | `--cue FILE.cue` | — | Reuse titles/ISRCs/order from a whipper CUE |
 | `--device DEV` | /dev/sr0 | Drive |
-| `--out DIR` | cache dir | Explicit work directory (kept in place) |
-| `--keep` | off | Move artifacts to `~/accuburn/Kept` after a successful burn |
+| `--out DIR` | cache dir | Explicit work directory (artifacts stay there; overrides `--keep`) |
+| `--keep` | off | Move cache artifacts to `~/accuburn/Kept` after a successful burn |
 | `--yes` | off | Skip the erase confirmation |
 | `--title` `--artist` `--date` `--genre` `--upc` | tags | Album metadata overrides |
 

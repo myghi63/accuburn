@@ -1632,15 +1632,15 @@ def cmd_burn(args: argparse.Namespace) -> int:
         return 0
     finally:
         if success:
-            if args.keep:
+            if explicit_out:
+                if result is not None:
+                    print(f"Artifacts kept in: {out_dir}")
+            elif args.keep:
                 moved = move_artifacts(out_dir, result, "Kept")
                 if moved is not None:
                     print(f"\nArtifacts kept in: {moved}")
                 elif out_dir.exists():
                     shutil.rmtree(out_dir, ignore_errors=True)
-            elif explicit_out:
-                if result is not None:
-                    print(f"Artifacts kept in: {out_dir}")
             else:
                 shutil.rmtree(out_dir, ignore_errors=True)
         else:
