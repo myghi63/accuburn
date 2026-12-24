@@ -1587,6 +1587,9 @@ def cmd_burn(args: argparse.Namespace) -> int:
         burn_toc(args.device, result.toc, speed, overburn=args.overburn)
 
         if verify:
+            print("\nWaiting 3 minutes after the burn before verifying "
+                  "(letting the drive cool down)...")
+            time.sleep(180)
             rip_dir = out_dir / "rip"
             print(f"\nRipping back to {rip_dir} (whipper)...")
             whipper_rip(args.device, rip_dir)
