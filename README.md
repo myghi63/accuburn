@@ -70,8 +70,9 @@ config, then the AccurateRip drive database), lowest media speed chosen,
 non-empty CD-RW blanked after confirmation, and the disc verified with
 whipper + bit-compare. Before burning, a pre-check identifies the layout on
 MusicBrainz and compares the source FLACs against AccurateRip; it asks to
-continue when the sources do not match AccurateRip for a recognized disc, or
-when MusicBrainz is unavailable.
+continue when no MusicBrainz release matches the layout, when MusicBrainz is
+unavailable, or when the sources do not match AccurateRip for a recognized
+disc.
 
 | Flag | Default | Description |
 |---|---|---|

@@ -1678,6 +1678,11 @@ def precheck_disc(album: AlbumInfo, verify_paths: Sequence[Path],
         print(f"\nMusicBrainz: {shown} — {len(releases)} release(s).")
     else:
         print("\nMusicBrainz: no release matches this layout.")
+        if not _confirm_continue(
+            assume_yes,
+            "MusicBrainz has no release matching this layout",
+        ):
+            raise Flac2CdError("canceled by user")
 
     status, message = accuraterip_check(album, verify_paths)
     print(message)
