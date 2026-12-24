@@ -88,7 +88,7 @@ disc.
 | `--device DEV` | /dev/sr0 | Drive |
 | `--out DIR` | cache dir | Explicit work directory (artifacts stay there; overrides `--keep`) |
 | `--keep` | off | Move cache artifacts to `~/accuburn/Kept` after a successful burn |
-| `--yes` | off | Skip the erase confirmation |
+| `--yes` | off | Skip confirmation prompts (erase and pre-check) |
 | `--title` `--artist` `--date` `--genre` `--upc` | tags | Album metadata overrides |
 
 If the drive has no disc, accuburn asks you to insert a CD-R/CD-RW; a disc
