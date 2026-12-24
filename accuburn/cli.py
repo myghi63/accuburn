@@ -1496,13 +1496,14 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
-def failed_root() -> Path:
-    """Definitive location for failed-burn artifacts, independent of install."""
-    return Path.home() / "accuburn" / "Failed"
+def artifacts_root(folder: str) -> Path:
+    """Definitive artifact locations, independent of install location."""
+    return Path.home() / "accuburn" / folder
 
 
-def move_failed_artifacts(out_dir: Path, result: BuildResult | None) -> Path | None:
-    """Move the work dir to <Failed>/<Album - Artist> [toc-hash] on failure."""
+def move_artifacts(out_dir: Path, result: BuildResult | None,
+                   folder: str) -> Path | None:
+    """Move the work dir to ~/accuburn/<folder>/<Album - Artist> [toc-hash]."""
     if result is None:
         return None
     import hashlib
@@ -1511,7 +1512,7 @@ def move_failed_artifacts(out_dir: Path, result: BuildResult | None) -> Path | N
     name = re.sub(r'[\\/:*?"<>\x00-\x1f]', "-",
                   f"{result.album.title} - {result.album.artist}")
     name = name.strip().strip(".")[:120] or "burn"
-    root = failed_root()
+    root = artifacts_root(folder)
     root.mkdir(parents=True, exist_ok=True)
     target = root / f"{name} [{digest}]"
     n = 2
@@ -1631,13 +1632,19 @@ def cmd_burn(args: argparse.Namespace) -> int:
         return 0
     finally:
         if success:
-            if args.keep or explicit_out:
+            if args.keep:
+                moved = move_artifacts(out_dir, result, "Kept")
+                if moved is not None:
+                    print(f"\nArtifacts kept in: {moved}")
+                elif out_dir.exists():
+                    shutil.rmtree(out_dir, ignore_errors=True)
+            elif explicit_out:
                 if result is not None:
                     print(f"Artifacts kept in: {out_dir}")
             else:
                 shutil.rmtree(out_dir, ignore_errors=True)
         else:
-            moved = move_failed_artifacts(out_dir, result)
+            moved = move_artifacts(out_dir, result, "Failed")
             if moved is not None:
                 print(f"\nFailure artifacts moved to: {moved}")
             elif out_dir.exists():

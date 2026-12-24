@@ -81,14 +81,16 @@ whipper + bit-compare.
 | `--gap` / `--tail` SEG | 0 | Silence between / after tracks |
 | `--cue FILE.cue` | — | Reuse titles/ISRCs/order from a whipper CUE |
 | `--device DEV` | /dev/sr0 | Drive |
-| `--out DIR` / `--keep` | cache dir | Work directory / keep artifacts |
+| `--out DIR` | cache dir | Explicit work directory (kept in place) |
+| `--keep` | off | Move artifacts to `~/accuburn/Kept` after a successful burn |
 | `--yes` | off | Skip the erase confirmation |
 | `--title` `--artist` `--date` `--genre` `--upc` | tags | Album metadata overrides |
 
 If the drive has no disc, accuburn asks you to insert a CD-R/CD-RW; a disc
 with content that is not CD-RW is ejected with instructions. Verification
-starts 3 minutes after the burn (drive cooldown). Failed burns keep their
-artifacts in `~/accuburn/Failed/<Album - Artist> [toc-hash]`.
+starts 3 minutes after the burn (drive cooldown). Artifacts of failed burns go
+to `~/accuburn/Failed/`, and with `--keep` to `~/accuburn/Kept/`, both named
+`<Album - Artist> [toc-hash]`.
 
 ## Development status
 
