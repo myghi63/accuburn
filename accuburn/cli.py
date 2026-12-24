@@ -1497,11 +1497,8 @@ def cmd_build(args: argparse.Namespace) -> int:
 
 
 def failed_root() -> Path:
-    """Where failed-burn artifacts go: <repo>/Failed, else ./Failed."""
-    repo = Path(__file__).resolve().parents[1]
-    if (repo / ".git").is_dir():
-        return repo / "Failed"
-    return Path.cwd() / "Failed"
+    """Definitive location for failed-burn artifacts, independent of install."""
+    return Path.home() / "accuburn" / "Failed"
 
 
 def move_failed_artifacts(out_dir: Path, result: BuildResult | None) -> Path | None:

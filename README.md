@@ -88,7 +88,7 @@ whipper + bit-compare.
 If the drive has no disc, accuburn asks you to insert a CD-R/CD-RW; a disc
 with content that is not CD-RW is ejected with instructions. Verification
 starts 3 minutes after the burn (drive cooldown). Failed burns keep their
-artifacts in `Failed/<Album - Artist> [toc-hash]` next to the source.
+artifacts in `~/accuburn/Failed/<Album - Artist> [toc-hash]`.
 
 ## Development status
 
