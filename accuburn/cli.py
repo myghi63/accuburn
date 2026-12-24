@@ -1642,7 +1642,8 @@ def accuraterip_check(album: AlbumInfo,
             f"{max(r.confidences[i] for r in responses for i in range(n))}).")
 
 
-def _confirm_continue(assume_yes: bool, reason: str) -> bool:
+def _confirm_continue(assume_yes: bool, reason: str,
+                      question: str | None = None) -> bool:
     """Ask to continue; --yes assumes yes; non-tty aborts with guidance."""
     if assume_yes:
         print(f"Continuing (--yes): {reason}.")
@@ -1651,7 +1652,7 @@ def _confirm_continue(assume_yes: bool, reason: str) -> bool:
         raise Flac2CdError(
             f"{reason}; re-run interactively or pass --yes to continue anyway"
         )
-    answer = input(f"{reason}. Continue anyway? [y/N] ").strip().lower()
+    answer = input(f"{question or reason + '. Continue anyway?'} [y/N] ").strip().lower()
     return answer in {"y", "yes", "s", "sim"}
 
 
@@ -1681,6 +1682,7 @@ def precheck_disc(album: AlbumInfo, verify_paths: Sequence[Path],
         if not _confirm_continue(
             assume_yes,
             "MusicBrainz has no release matching this layout",
+            question="Continue anyway?",
         ):
             raise Flac2CdError("canceled by user")
 
