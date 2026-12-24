@@ -1496,6 +1496,35 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def failed_root() -> Path:
+    """Where failed-burn artifacts go: <repo>/Failed, else ./Failed."""
+    repo = Path(__file__).resolve().parents[1]
+    if (repo / ".git").is_dir():
+        return repo / "Failed"
+    return Path.cwd() / "Failed"
+
+
+def move_failed_artifacts(out_dir: Path, result: BuildResult | None) -> Path | None:
+    """Move the work dir to <Failed>/<Album - Artist> [toc-hash] on failure."""
+    if result is None:
+        return None
+    import hashlib
+    toc_bytes = result.toc.read_bytes() if result.toc.is_file() else b""
+    digest = hashlib.sha256(toc_bytes).hexdigest()[:8]
+    name = re.sub(r'[\\/:*?"<>\x00-\x1f]', "-",
+                  f"{result.album.title} - {result.album.artist}")
+    name = name.strip().strip(".")[:120] or "burn"
+    root = failed_root()
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / f"{name} [{digest}]"
+    n = 2
+    while target.exists():
+        target = root / f"{name} [{digest}-{n}]"
+        n += 1
+    shutil.move(str(out_dir), str(target))
+    return target
+
+
 def cmd_burn(args: argparse.Namespace) -> int:
     files = expand_inputs(args.files)
     cue_meta = read_cue(Path(args.cue)) if args.cue else None
@@ -1604,11 +1633,18 @@ def cmd_burn(args: argparse.Namespace) -> int:
         print("\nBurn completed successfully.")
         return 0
     finally:
-        keep = args.keep or explicit_out or not success
-        if not keep:
-            shutil.rmtree(out_dir, ignore_errors=True)
-        elif result is not None:
-            print(f"Artifacts kept in: {out_dir}")
+        if success:
+            if args.keep or explicit_out:
+                if result is not None:
+                    print(f"Artifacts kept in: {out_dir}")
+            else:
+                shutil.rmtree(out_dir, ignore_errors=True)
+        else:
+            moved = move_failed_artifacts(out_dir, result)
+            if moved is not None:
+                print(f"\nFailure artifacts moved to: {moved}")
+            elif out_dir.exists():
+                shutil.rmtree(out_dir, ignore_errors=True)
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
