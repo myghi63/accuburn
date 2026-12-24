@@ -26,6 +26,8 @@ import sys
 import tempfile
 import time
 import unicodedata
+import urllib.error
+import urllib.request
 import wave
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -1523,19 +1525,59 @@ def move_artifacts(out_dir: Path, result: BuildResult | None,
     return target
 
 
-def check_accuraterip(album: AlbumInfo, verify_paths: Sequence[Path]) -> None:
-    """Pre-burn AccurateRip check of the source FLACs (informational).
+def musicbrainz_lookup(album: AlbumInfo) -> list[tuple[str, str, str, int]] | None:
+    """MusicBrainz disc lookup; returns [(title, date, country, tracks)] or
+    None when unavailable (no discid module / network)."""
+    try:
+        import discid
+    except ImportError:
+        return None
+    offsets = [t.start_frame for t in album.tracks]
+    try:
+        disc = discid.put(1, len(offsets), album.total_frames, offsets)
+    except Exception:
+        return None
+    req = urllib.request.Request(
+        f"https://musicbrainz.org/ws/2/discid/{disc.id}?fmt=json",
+        headers={"User-Agent": "accuburn/0.1 ( https://github.com/myghi63/accuburn )"},
+    )
+    data = None
+    for _ in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.load(resp)
+            break
+        except urllib.error.HTTPError as err:
+            if err.code == 404:
+                return []  # MusicBrainz knows no disc with this layout
+            time.sleep(3)
+        except Exception:
+            time.sleep(3)
+    if data is None:
+        return None
+    out = []
+    for r in data.get("releases", []):
+        tracks = sum(m.get("track-count", 0) for m in r.get("media", []))
+        out.append((r.get("title", "?"), r.get("date") or "",
+                    r.get("country") or "", tracks))
+    return out
 
+
+def accuraterip_check(album: AlbumInfo,
+                      verify_paths: Sequence[Path]) -> tuple[str, str]:
+    """AccurateRip pre-check of the source FLACs.
+
+    Returns (status, message) with status in match/mismatch/no-entry/skipped.
     Computes the same disc IDs whipper uses for the disc this album would
-    produce, queries the AccurateRip database and compares the per-track CRCs
-    of the sources. Reports match/miss; never aborts the burn.
+    produce; verified against whipper's table for a burned disc.
     """
     try:
         from whipper.program.arc import accuraterip_checksum
         from whipper.common.accurip import get_db_entry, EntryNotFound
         from whipper.extern.freedb import DiscID
-    except ImportError as exc:
-        raise Flac2CdError("--check-accuraterip requires whipper installed") from exc
+    except ImportError:
+        return ("skipped",
+                "AccurateRip pre-check: whipper not installed; skipped.")
 
     # AccurateRip uses INDEX 00 positions (track 1 at 0) and the disc-frame
     # leadout; verified against whipper's table for a burned The Gathering.
@@ -1570,9 +1612,9 @@ def check_accuraterip(album: AlbumInfo, verify_paths: Sequence[Path]) -> None:
         responses = get_db_entry(path)
     except EntryNotFound:
         logger.setLevel(prev_level)
-        print("\nAccurateRip pre-check: no database entry for this layout "
-              "(custom TOC); skipping.", file=sys.stderr)
-        return
+        return ("no-entry",
+                "\nAccurateRip pre-check: no database entry for this layout "
+                "(custom TOC); skipping.")
 
     computed = [
         tuple("%08x" % c if c is not None else None
@@ -1590,12 +1632,53 @@ def check_accuraterip(album: AlbumInfo, verify_paths: Sequence[Path]) -> None:
                 if best is None or conf > best[0]:
                     best = (conf, version)
     if best is None:
-        print("\nAccurateRip pre-check: sources do NOT match the database "
-              "entry for this layout.", file=sys.stderr)
+        return ("mismatch",
+                "\nAccurateRip pre-check: sources do NOT match the database "
+                "entry for this layout.")
+    conf, version = best
+    return ("match",
+            f"\nAccurateRip pre-check: match on all {n} tracks "
+            f"(v{version + 1}, confidence {conf} of "
+            f"{max(r.confidences[i] for r in responses for i in range(n))}).")
+
+
+def precheck_disc(album: AlbumInfo, verify_paths: Sequence[Path],
+                  assume_yes: bool) -> None:
+    """Automatic pre-burn identification: MusicBrainz + AccurateRip.
+
+    Shows the MusicBrainz releases for this layout and the AccurateRip
+    verdict. If MusicBrainz recognizes the disc but the sources do not match
+    AccurateRip, asks to continue (interactive; --yes assumes yes).
+    """
+    releases = musicbrainz_lookup(album)
+    if releases is None:
+        print("\nPre-check: MusicBrainz unavailable; continuing.",
+              file=sys.stderr)
+    elif releases:
+        shown = "; ".join(
+            f"{title} ({date}, {country})" if date or country else title
+            for title, date, country, _ in releases[:3]
+        )
+        print(f"\nMusicBrainz: {shown} — {len(releases)} release(s).")
     else:
-        conf, version = best
-        print(f"\nAccurateRip pre-check: match on all {n} tracks "
-              f"(v{version + 1}, confidence {conf} of {max(r.confidences[i] for r in responses for i in range(n))}).")
+        print("\nMusicBrainz: no release matches this layout.")
+
+    status, message = accuraterip_check(album, verify_paths)
+    print(message)
+
+    if status == "mismatch" and releases:
+        if assume_yes:
+            print("Continuing (--yes).")
+            return
+        if not sys.stdin.isatty():
+            raise Flac2CdError(
+                "sources do not match AccurateRip for a recognized disc; "
+                "re-run interactively or pass --yes to continue anyway"
+            )
+        answer = input("The sources do not match AccurateRip for this real "
+                       "CD. Continue anyway? [y/N] ").strip().lower()
+        if answer not in {"y", "yes", "s", "sim"}:
+            raise Flac2CdError("canceled by user")
 
 
 def cmd_burn(args: argparse.Namespace) -> int:
@@ -1659,8 +1742,8 @@ def cmd_burn(args: argparse.Namespace) -> int:
         )
         print_build_summary(result)
 
-        if args.check_accuraterip:
-            check_accuraterip(result.album, result.verify_paths)
+        if not args.no_precheck:
+            precheck_disc(result.album, result.verify_paths, args.yes)
 
         speed = args.speed
         if speed is None:
@@ -1808,9 +1891,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="allow exceeding the media's nominal capacity (cdrdao --overburn)")
     p_burn.add_argument("--blank", choices=("auto", "minimal", "full", "no"), default="auto",
                         help="CD-RW blanking (default: auto)")
-    p_burn.add_argument("--check-accuraterip", action="store_true",
-                        help="pre-burn check: compare the source FLACs against "
-                             "the AccurateRip database (requires whipper)")
+    p_burn.add_argument("--no-precheck", action="store_true",
+                        help="skip the MusicBrainz/AccurateRip pre-burn check")
     p_burn.add_argument("--no-verify", action="store_true",
                         help="skip the whipper rip and bit-compare (on by default; "
                              "requires whipper with a configured read_offset)")

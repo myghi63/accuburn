@@ -68,7 +68,9 @@ accuburn burn .
 Burns the FLACs in the current directory: offset auto-detected (whipper
 config, then the AccurateRip drive database), lowest media speed chosen,
 non-empty CD-RW blanked after confirmation, and the disc verified with
-whipper + bit-compare.
+whipper + bit-compare. Before burning, a pre-check identifies the layout on
+MusicBrainz and compares the source FLACs against AccurateRip; if the disc is
+recognized but the sources do not match AccurateRip, it asks to continue.
 
 | Flag | Default | Description |
 |---|---|---|
@@ -76,7 +78,7 @@ whipper + bit-compare.
 | `--speed N` | lowest of media | Burn speed |
 | `--blank MODE` | auto | CD-RW erase: minimal with full fallback; `no` refuses non-empty media |
 | `--no-verify` | off | Skip the whipper rip and bit-compare |
-| `--check-accuraterip` | off | Pre-burn: compare the source FLACs against AccurateRip |
+| `--no-precheck` | off | Skip the MusicBrainz/AccurateRip pre-burn check |
 | `--sox-quality Q` | ultra | Resampler quality for non-CD-DA tracks |
 | `--no-auto-pad` | off | Never extend the tail (exact TOC replicas) |
 | `--gap` / `--tail` SEG | 0 | Silence between / after tracks |
