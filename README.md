@@ -62,30 +62,32 @@ ln -sf ~/.local/share/accuburn/bin/accuburn ~/.local/bin/accuburn
 ## Typical command
 
 ```bash
-accuburn burn --shift 6 --blank minimal .
+accuburn burn .
 ```
 
-- `burn`: the subcommand that assembles, blanks (if needed), burns and
-  verifies (use `build` to produce WAV/CUE/TOC without touching the drive,
-  `verify` to compare an existing rip, `info` for media/drive info);
-- `--shift 6`: offset correction in stereo samples per channel. When omitted,
-  it is auto-detected: first from whipper's `read_offset`, then from the
-  AccurateRip drive database;
-- `--blank minimal`: fast blank of a non-empty CD-RW (`full` for a complete
-  erase, `no` to refuse non-empty media; default `auto` = minimal with full
-  fallback, asking for confirmation before erasing);
-- `.`: the FLACs to burn, in the current directory.
+Burns the FLACs in the current directory: offset auto-detected (whipper
+config, then the AccurateRip drive database), lowest media speed chosen,
+non-empty CD-RW blanked after confirmation, and the disc verified with
+whipper + bit-compare.
 
-Sensible defaults: verification is ON (set `--no-verify` to skip it), burn
-speed is the lowest available for the media, and `--sox-quality` defaults to
-`ultra`. If the drive has no disc, accuburn asks you to insert a CD-R/CD-RW;
-a disc with content that is not CD-RW is ejected with instructions.
+| Flag | Default | Description |
+|---|---|---|
+| `--shift N` | auto-detect | Offset correction, stereo samples per channel |
+| `--speed N` | lowest of media | Burn speed |
+| `--blank MODE` | auto | CD-RW erase: minimal with full fallback; `no` refuses non-empty media |
+| `--no-verify` | off | Skip the whipper rip and bit-compare |
+| `--sox-quality Q` | ultra | Resampler quality for non-CD-DA tracks |
+| `--no-auto-pad` | off | Never extend the tail (exact TOC replicas) |
+| `--gap` / `--tail` SEG | 0 | Silence between / after tracks |
+| `--cue FILE.cue` | — | Reuse titles/ISRCs/order from a whipper CUE |
+| `--device DEV` | /dev/sr0 | Drive |
+| `--out DIR` / `--keep` | cache dir | Work directory / keep artifacts |
+| `--yes` | off | Skip the erase confirmation |
+| `--title` `--artist` `--date` `--genre` `--upc` | tags | Album metadata overrides |
 
-Other useful flags: `--speed` (override the burn speed), `--gap`/`--tail`
-(silence between/after tracks), `--no-auto-pad` (never extend the tail — exact
-TOC replicas), `--cue` (reuse titles/ISRCs/order from a whipper CUE),
-`--device`, `--out`/`--keep`, and `--title`/`--artist`/`--date`/`--genre`/
-`--upc` overrides.
+If the drive has no disc, accuburn asks you to insert a CD-R/CD-RW; a disc
+with content that is not CD-RW is ejected with instructions. Verification
+starts 3 minutes after the burn (drive cooldown).
 
 ## Development status
 
