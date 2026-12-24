@@ -1523,6 +1523,81 @@ def move_artifacts(out_dir: Path, result: BuildResult | None,
     return target
 
 
+def check_accuraterip(album: AlbumInfo, verify_paths: Sequence[Path]) -> None:
+    """Pre-burn AccurateRip check of the source FLACs (informational).
+
+    Computes the same disc IDs whipper uses for the disc this album would
+    produce, queries the AccurateRip database and compares the per-track CRCs
+    of the sources. Reports match/miss; never aborts the burn.
+    """
+    try:
+        from whipper.program.arc import accuraterip_checksum
+        from whipper.common.accurip import get_db_entry, EntryNotFound
+        from whipper.extern.freedb import DiscID
+    except ImportError as exc:
+        raise Flac2CdError("--check-accuraterip requires whipper installed") from exc
+
+    # AccurateRip uses INDEX 00 positions (track 1 at 0) and the disc-frame
+    # leadout; verified against whipper's table for a burned The Gathering.
+    offsets = [t.start_frame - album.lead_frames for t in album.tracks]
+    n = len(offsets)
+    end = album.disc_frames
+    disc_id1 = 0
+    disc_id2 = 0
+    for num, off in enumerate(offsets, 1):
+        disc_id1 += off
+        disc_id2 += (off or 1) * num
+    disc_id1 += end
+    disc_id2 += end * (n + 1)
+    disc_id1 &= 0xFFFFFFFF
+    disc_id2 &= 0xFFFFFFFF
+    id1 = "%08x" % disc_id1
+    id2 = "%08x" % disc_id2
+
+    # CDDB disc id: INDEX 01 positions (whipper adds the 150-frame delta)
+    cd_offsets = [t.start_frame for t in album.tracks]
+    leadout_seconds = end // FRAMES_PER_SECOND
+    cddb = "%08x" % int(DiscID(cd_offsets, leadout_seconds, n, leadout_seconds))
+
+    path = "%s/%s/%s/dBAR-%.3d-%s-%s-%s.bin" % (
+        id1[-1], id1[-2], id1[-3], n, id1, id2, cddb,
+    )
+    import logging
+    logger = logging.getLogger("whipper.common.accurip")
+    prev_level = logger.level
+    logger.setLevel(logging.CRITICAL)
+    try:
+        responses = get_db_entry(path)
+    except EntryNotFound:
+        logger.setLevel(prev_level)
+        print("\nAccurateRip pre-check: no database entry for this layout "
+              "(custom TOC); skipping.", file=sys.stderr)
+        return
+
+    computed = [
+        tuple("%08x" % c if c is not None else None
+              for c in accuraterip_checksum(str(p), i + 1, n))
+        for i, p in enumerate(verify_paths)
+    ]
+    best: tuple[int, int] | None = None  # (min confidence, index)
+    for r in responses:
+        if r.num_tracks != n:
+            continue
+        for version in (0, 1):
+            if all(comp[version] is not None and comp[version] == r.checksums[i]
+                   for i, comp in enumerate(computed)):
+                conf = min(r.confidences)
+                if best is None or conf > best[0]:
+                    best = (conf, version)
+    if best is None:
+        print("\nAccurateRip pre-check: sources do NOT match the database "
+              "entry for this layout.", file=sys.stderr)
+    else:
+        conf, version = best
+        print(f"\nAccurateRip pre-check: match on all {n} tracks "
+              f"(v{version + 1}, confidence {conf} of {max(r.confidences[i] for r in responses for i in range(n))}).")
+
+
 def cmd_burn(args: argparse.Namespace) -> int:
     files = expand_inputs(args.files)
     cue_meta = read_cue(Path(args.cue)) if args.cue else None
@@ -1583,6 +1658,9 @@ def cmd_burn(args: argparse.Namespace) -> int:
             cue_meta=cue_meta,
         )
         print_build_summary(result)
+
+        if args.check_accuraterip:
+            check_accuraterip(result.album, result.verify_paths)
 
         speed = args.speed
         if speed is None:
@@ -1730,6 +1808,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="allow exceeding the media's nominal capacity (cdrdao --overburn)")
     p_burn.add_argument("--blank", choices=("auto", "minimal", "full", "no"), default="auto",
                         help="CD-RW blanking (default: auto)")
+    p_burn.add_argument("--check-accuraterip", action="store_true",
+                        help="pre-burn check: compare the source FLACs against "
+                             "the AccurateRip database (requires whipper)")
     p_burn.add_argument("--no-verify", action="store_true",
                         help="skip the whipper rip and bit-compare (on by default; "
                              "requires whipper with a configured read_offset)")

@@ -76,6 +76,7 @@ whipper + bit-compare.
 | `--speed N` | lowest of media | Burn speed |
 | `--blank MODE` | auto | CD-RW erase: minimal with full fallback; `no` refuses non-empty media |
 | `--no-verify` | off | Skip the whipper rip and bit-compare |
+| `--check-accuraterip` | off | Pre-burn: compare the source FLACs against AccurateRip |
 | `--sox-quality Q` | ultra | Resampler quality for non-CD-DA tracks |
 | `--no-auto-pad` | off | Never extend the tail (exact TOC replicas) |
 | `--gap` / `--tail` SEG | 0 | Silence between / after tracks |
