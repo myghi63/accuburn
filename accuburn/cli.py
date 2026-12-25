@@ -1079,12 +1079,32 @@ def eject_media(device: str) -> None:
     run(["eject", device], check=False)
 
 
-def cooldown_wait(device: str, open_tray: bool) -> None:
-    """3-minute pause after the burn before the verify rip (drive cooldown).
+# SMBIOS chassis types 08h Portable, 09h Laptop, 0Ah Notebook, 0Eh Sub Notebook.
+LAPTOP_CHASSIS_TYPES = {8, 9, 10, 14}
 
-    With open_tray the tray is ejected during the pause and closed again
-    before the rip, waiting until the disc is readable.
+
+def is_laptop() -> bool:
+    """True on a laptop chassis; unreadable DMI is treated as not a laptop."""
+    try:
+        value = int(Path("/sys/class/dmi/id/chassis_type").read_text().strip())
+    except (OSError, ValueError):
+        return False
+    return value in LAPTOP_CHASSIS_TYPES
+
+
+def cooldown_wait(device: str, open_tray: bool) -> None:
+    """Pause after the burn before the verify rip (drive cooldown).
+
+    Laptop chassis: 5 minutes and no tray eject (laptop drives often cannot
+    close the tray themselves). Otherwise 3 minutes; with open_tray the tray
+    is ejected during the pause and closed again before the rip, waiting
+    until the disc is readable.
     """
+    if is_laptop():
+        print("\nWaiting 5 minutes after the burn before verifying "
+              "(laptop drive cooldown)...")
+        time.sleep(300)
+        return
     if open_tray:
         print("\nWaiting 3 minutes after the burn before verifying "
               "(letting the drive cool down; tray open)...")
@@ -1935,7 +1955,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                              "requires whipper with a configured read_offset)")
     p_burn.add_argument("--open-tray", action="store_true",
                         help="eject the tray during the post-burn cooldown wait "
-                             "and close it before the verify rip")
+                             "and close it before the verify rip (ignored on "
+                             "laptops)")
     p_burn.add_argument("--yes", action="store_true", help="do not ask before blanking")
     p_burn.add_argument("--keep", action="store_true", help="keep WAV/CUE/TOC/rip after burning")
     p_burn.add_argument("--out", metavar="DIR", help="explicit work directory")
