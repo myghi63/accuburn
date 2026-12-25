@@ -62,7 +62,7 @@ ln -sf ~/.local/share/accuburn/bin/accuburn ~/.local/bin/accuburn
 ## Typical command
 
 ```bash
-accuburn burn .
+accuburn burn --open-tray .
 ```
 
 Burns the FLACs in the current directory: offset auto-detected (whipper
