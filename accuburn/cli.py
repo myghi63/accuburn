@@ -1079,6 +1079,29 @@ def eject_media(device: str) -> None:
     run(["eject", device], check=False)
 
 
+def cooldown_wait(device: str, open_tray: bool) -> None:
+    """3-minute pause after the burn before the verify rip (drive cooldown).
+
+    With open_tray the tray is ejected during the pause and closed again
+    before the rip, waiting until the disc is readable.
+    """
+    if open_tray:
+        print("\nWaiting 3 minutes after the burn before verifying "
+              "(letting the drive cool down; tray open)...")
+        eject_media(device)
+        time.sleep(180)
+        print("Closing the tray...")
+        run(["eject", "-t", device], check=False)
+        for _ in range(30):
+            if media_present(device):
+                break
+            time.sleep(2)
+    else:
+        print("\nWaiting 3 minutes after the burn before verifying "
+              "(letting the drive cool down)...")
+        time.sleep(180)
+
+
 def lowest_media_speed(device: str) -> int | None:
     """Lowest CD write speed available for this media on this drive.
 
@@ -1791,24 +1814,7 @@ def cmd_burn(args: argparse.Namespace) -> int:
         burn_toc(args.device, result.toc, speed, overburn=args.overburn)
 
         if verify:
-            if is_cdrw:
-                print("\nCD-RW media: no cooldown wait needed.")
-            else:
-                if args.open_tray:
-                    print("\nWaiting 3 minutes after the burn before verifying "
-                          "(letting the drive cool down; tray open)...")
-                    eject_media(args.device)
-                    time.sleep(180)
-                    print("Closing the tray...")
-                    run(["eject", "-t", args.device], check=False)
-                    for _ in range(30):
-                        if media_present(args.device):
-                            break
-                        time.sleep(2)
-                else:
-                    print("\nWaiting 3 minutes after the burn before verifying "
-                          "(letting the drive cool down)...")
-                    time.sleep(180)
+            cooldown_wait(args.device, args.open_tray)
             rip_dir = out_dir / "rip"
             print(f"\nRipping back to {rip_dir} (whipper)...")
             whipper_rip(args.device, rip_dir)
@@ -1929,7 +1935,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                              "requires whipper with a configured read_offset)")
     p_burn.add_argument("--open-tray", action="store_true",
                         help="eject the tray during the post-burn cooldown wait "
-                             "and close it before the verify rip (CD-R only)")
+                             "and close it before the verify rip")
     p_burn.add_argument("--yes", action="store_true", help="do not ask before blanking")
     p_burn.add_argument("--keep", action="store_true", help="keep WAV/CUE/TOC/rip after burning")
     p_burn.add_argument("--out", metavar="DIR", help="explicit work directory")

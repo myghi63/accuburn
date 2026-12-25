@@ -94,8 +94,7 @@ disc.
 
 If the drive has no disc, accuburn asks you to insert a CD-R/CD-RW; a disc
 with content that is not CD-RW is ejected with instructions. Verification
-starts 3 minutes after the burn on CD-R (drive cooldown); CD-RW media skips
-the wait. Artifacts of failed burns go
+starts 3 minutes after the burn (drive cooldown). Artifacts of failed burns go
 to `~/accuburn/Failed/`, and with `--keep` to `~/accuburn/Kept/`, both named
 `<Album - Artist> [toc-hash]`.
 
