@@ -45,8 +45,9 @@ WAV_NAME = "album.wav"
 CUE_NAME = "album.cue"
 TOC_NAME = "album.toc"
 MANIFEST_NAME = "manifest.json"
-# cue2toc (cdrdao trackdb/Cue2Toc.h CDTEXTLEN) rejects CD-TEXT fields longer
-# than 80 characters ("String too long").
+# cue2toc (cdrdao trackdb/Cue2Toc.h CDTEXTLEN) counts UTF-8 bytes of the CUE
+# and rejects fields longer than 80 ("String too long"); accented Latin-1
+# characters take 2 bytes each in the UTF-8 CUE.
 MAX_CD_TEXT = 80
 
 
@@ -153,9 +154,12 @@ def cue_text(value: str, *, field_name: str = "text") -> str:
     value = " ".join(str(value).replace("\r", " ").replace("\n", " ").split())
     value = value.translate(_TEXT_REPLACEMENTS)
     value = value.replace('"', "'")
-    if len(value) > MAX_CD_TEXT:
-        value = value[:MAX_CD_TEXT].rstrip()
-        print(f"warning: {field_name} truncated to {MAX_CD_TEXT} characters", file=sys.stderr)
+    if len(value.encode("utf-8")) > MAX_CD_TEXT:
+        while len(value.encode("utf-8")) > MAX_CD_TEXT:
+            value = value[:-1]
+        value = value.rstrip()
+        print(f"warning: {field_name} truncated to {MAX_CD_TEXT} bytes",
+              file=sys.stderr)
     try:
         value.encode("latin-1")
     except UnicodeEncodeError:
