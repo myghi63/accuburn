@@ -45,7 +45,9 @@ WAV_NAME = "album.wav"
 CUE_NAME = "album.cue"
 TOC_NAME = "album.toc"
 MANIFEST_NAME = "manifest.json"
-MAX_CD_TEXT = 160
+# cue2toc (cdrdao trackdb/Cue2Toc.h CDTEXTLEN) rejects CD-TEXT fields longer
+# than 80 characters ("String too long").
+MAX_CD_TEXT = 80
 
 
 class Flac2CdError(RuntimeError):
