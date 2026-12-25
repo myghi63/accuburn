@@ -1791,9 +1791,24 @@ def cmd_burn(args: argparse.Namespace) -> int:
         burn_toc(args.device, result.toc, speed, overburn=args.overburn)
 
         if verify:
-            print("\nWaiting 3 minutes after the burn before verifying "
-                  "(letting the drive cool down)...")
-            time.sleep(180)
+            if is_cdrw:
+                print("\nCD-RW media: no cooldown wait needed.")
+            else:
+                if args.open_tray:
+                    print("\nWaiting 3 minutes after the burn before verifying "
+                          "(letting the drive cool down; tray open)...")
+                    eject_media(args.device)
+                    time.sleep(180)
+                    print("Closing the tray...")
+                    run(["eject", "-t", args.device], check=False)
+                    for _ in range(30):
+                        if media_present(args.device):
+                            break
+                        time.sleep(2)
+                else:
+                    print("\nWaiting 3 minutes after the burn before verifying "
+                          "(letting the drive cool down)...")
+                    time.sleep(180)
             rip_dir = out_dir / "rip"
             print(f"\nRipping back to {rip_dir} (whipper)...")
             whipper_rip(args.device, rip_dir)
@@ -1912,6 +1927,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_burn.add_argument("--no-verify", action="store_true",
                         help="skip the whipper rip and bit-compare (on by default; "
                              "requires whipper with a configured read_offset)")
+    p_burn.add_argument("--open-tray", action="store_true",
+                        help="eject the tray during the post-burn cooldown wait "
+                             "and close it before the verify rip (CD-R only)")
     p_burn.add_argument("--yes", action="store_true", help="do not ask before blanking")
     p_burn.add_argument("--keep", action="store_true", help="keep WAV/CUE/TOC/rip after burning")
     p_burn.add_argument("--out", metavar="DIR", help="explicit work directory")

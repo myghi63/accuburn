@@ -80,6 +80,7 @@ disc.
 | `--speed N` | lowest of media | Burn speed |
 | `--blank MODE` | auto | CD-RW erase: minimal with full fallback; `no` refuses non-empty media |
 | `--no-verify` | off | Skip the whipper rip and bit-compare |
+| `--open-tray` | off | Eject the tray during the cooldown wait; close it before the rip |
 | `--no-precheck` | off | Skip the MusicBrainz/AccurateRip pre-burn check |
 | `--sox-quality Q` | ultra | Resampler quality for non-CD-DA tracks |
 | `--no-auto-pad` | off | Never extend the tail (exact TOC replicas) |
@@ -93,7 +94,8 @@ disc.
 
 If the drive has no disc, accuburn asks you to insert a CD-R/CD-RW; a disc
 with content that is not CD-RW is ejected with instructions. Verification
-starts 3 minutes after the burn (drive cooldown). Artifacts of failed burns go
+starts 3 minutes after the burn on CD-R (drive cooldown); CD-RW media skips
+the wait. Artifacts of failed burns go
 to `~/accuburn/Failed/`, and with `--keep` to `~/accuburn/Kept/`, both named
 `<Album - Artist> [toc-hash]`.
 
