@@ -1098,24 +1098,27 @@ def is_laptop() -> bool:
     return value in LAPTOP_CHASSIS_TYPES
 
 
-def cooldown_wait(device: str, open_tray: bool) -> None:
+def cooldown_wait(device: str, open_tray: bool, speed: int | None,
+                  is_cdrw: bool) -> None:
     """Pause after the burn before the verify rip (drive cooldown).
 
-    Laptop chassis: 5 minutes and no tray eject (laptop drives often cannot
-    close the tray themselves). Otherwise 3 minutes; with open_tray the tray
-    is ejected during the pause and closed again before the rip, waiting
-    until the disc is readable.
+    5 minutes on laptop chassis (no tray eject; laptop drives often cannot
+    close the tray themselves) or for CD-RW media written above 4X;
+    otherwise 3 minutes. With open_tray the tray is ejected during the
+    pause and closed again before the rip, waiting until the disc is
+    readable.
     """
     if is_laptop():
         print("\nWaiting 5 minutes after the burn before verifying "
               "(laptop drive cooldown)...")
         time.sleep(300)
         return
+    minutes = 5 if (is_cdrw and speed is not None and speed > 4) else 3
     if open_tray:
-        print("\nWaiting 3 minutes after the burn before verifying "
+        print(f"\nWaiting {minutes} minutes after the burn before verifying "
               "(letting the drive cool down; tray open)...")
         eject_media(device)
-        time.sleep(180)
+        time.sleep(minutes * 60)
         print("Closing the tray...")
         run(["eject", "-t", device], check=False)
         for _ in range(30):
@@ -1123,9 +1126,9 @@ def cooldown_wait(device: str, open_tray: bool) -> None:
                 break
             time.sleep(2)
     else:
-        print("\nWaiting 3 minutes after the burn before verifying "
+        print(f"\nWaiting {minutes} minutes after the burn before verifying "
               "(letting the drive cool down)...")
-        time.sleep(180)
+        time.sleep(minutes * 60)
 
 
 def lowest_media_speed(device: str) -> int | None:
@@ -1840,7 +1843,7 @@ def cmd_burn(args: argparse.Namespace) -> int:
         burn_toc(args.device, result.toc, speed, overburn=args.overburn)
 
         if verify:
-            cooldown_wait(args.device, args.open_tray)
+            cooldown_wait(args.device, args.open_tray, speed, is_cdrw)
             rip_dir = out_dir / "rip"
             print(f"\nRipping back to {rip_dir} (whipper)...")
             whipper_rip(args.device, rip_dir)
