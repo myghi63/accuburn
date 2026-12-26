@@ -96,9 +96,10 @@ If the drive has no disc, accuburn asks you to insert a CD-R/CD-RW; a disc
 with content that is not CD-RW is ejected with instructions. Verification
 starts after the burn: a drive cooldown — 3 minutes, or 5 minutes on laptop
 chassis (no tray eject there; laptop drives often cannot close themselves) or
-for CD-RW media written above 4X. Artifacts of failed burns go
-to `~/accuburn/Failed/`, and with `--keep` to `~/accuburn/Kept/`, both named
-`<Album - Artist> [toc-hash]`.
+for CD-RW media written above 4X. Artifacts of burns that fail during or
+after writing go to `~/accuburn/Failed/`; failures before the burn discard
+the work directory (unless `--keep` or `--out`). With `--keep` on success,
+artifacts go to `~/accuburn/Kept/`, named `<Album - Artist> [toc-hash]`.
 
 ## Development status
 

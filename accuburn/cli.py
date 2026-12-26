@@ -1774,6 +1774,7 @@ def cmd_burn(args: argparse.Namespace) -> int:
         out_dir = Path(tempfile.mkdtemp(prefix="burn-", dir=cache))
 
     success = False
+    burn_started = False
     result: BuildResult | None = None
     try:
         result = build_album(
@@ -1842,6 +1843,7 @@ def cmd_burn(args: argparse.Namespace) -> int:
         if args.overburn:
             print("\nOverburn enabled (cdrdao --overburn).")
         print(f"\nBurning to {args.device}...")
+        burn_started = True
         burn_toc(args.device, result.toc, speed, overburn=args.overburn)
 
         if verify:
@@ -1864,6 +1866,19 @@ def cmd_burn(args: argparse.Namespace) -> int:
             if explicit_out:
                 if result is not None:
                     print(f"Artifacts kept in: {out_dir}")
+            elif args.keep:
+                moved = move_artifacts(out_dir, result, "Kept")
+                if moved is not None:
+                    print(f"\nArtifacts kept in: {moved}")
+                elif out_dir.exists():
+                    shutil.rmtree(out_dir, ignore_errors=True)
+            else:
+                shutil.rmtree(out_dir, ignore_errors=True)
+        elif not burn_started:
+            # Failure before the burn: discard the work directory unless the
+            # user asked to keep the artifacts.
+            if explicit_out:
+                print(f"\nArtifacts left in: {out_dir}")
             elif args.keep:
                 moved = move_artifacts(out_dir, result, "Kept")
                 if moved is not None:
