@@ -1764,22 +1764,6 @@ def cmd_burn(args: argparse.Namespace) -> int:
                 "set it in ~/.config/whipper/whipper.conf or pass --no-verify"
             )
 
-    while True:
-        if not media_present(args.device):
-            print(f"No disc in {args.device}: insert a CD-R/CD-RW to continue...")
-            time.sleep(2)
-            continue
-        info, is_cdrw, empty = ensure_media(args.device)
-        if empty:
-            break
-        if not is_cdrw:
-            print("\nDisc with content that is not CD-RW; ejecting it.")
-            print("Insert an empty CD-R or a CD-RW.")
-            eject_media(args.device)
-            time.sleep(2)
-            continue
-        break  # CD-RW with content: the blank flow below handles it
-
     explicit_out = args.out is not None
     if explicit_out:
         out_dir = Path(args.out).expanduser().resolve()
@@ -1812,6 +1796,24 @@ def cmd_burn(args: argparse.Namespace) -> int:
 
         if not args.no_precheck:
             precheck_disc(result.album, result.verify_paths, args.yes)
+
+        # From here on a disc is required: blanking, burning, verification.
+        while True:
+            if not media_present(args.device):
+                print(f"No disc in {args.device}: insert a CD-R/CD-RW to "
+                      "continue...")
+                time.sleep(2)
+                continue
+            info, is_cdrw, empty = ensure_media(args.device)
+            if empty:
+                break
+            if not is_cdrw:
+                print("\nDisc with content that is not CD-RW; ejecting it.")
+                print("Insert an empty CD-R or a CD-RW.")
+                eject_media(args.device)
+                time.sleep(2)
+                continue
+            break  # CD-RW with content: the blank flow below handles it
 
         speed = args.speed
         if speed is None:
