@@ -448,7 +448,8 @@ def expand_inputs(items: Sequence[str]) -> list[Path]:
         if path.is_dir():
             found = sorted(
                 (p for p in path.iterdir()
-                 if p.is_file() and p.suffix.lower() == ".flac"),
+                 if p.is_file() and p.suffix.lower() == ".flac"
+                 and not p.name.startswith("._")),
                 key=lambda p: natural_key(p.name),
             )
             if not found:
