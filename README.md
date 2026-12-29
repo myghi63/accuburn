@@ -85,7 +85,7 @@ disc.
 | `--sox-quality Q` | ultra | Resampler quality for non-CD-DA tracks |
 | `--no-auto-pad` | off | Never extend the tail (exact TOC replicas) |
 | `--gap` / `--tail` SEG | 0 | Silence between / after tracks |
-| `--cue FILE.cue` | — | Reuse titles/ISRCs/order from a whipper CUE |
+| `--cue FILE.cue` | — | Reuse titles/ISRCs/order from a whipper CUE; PREGAP lines reproduce the original layout (EAC-style: files contiguous, first PREGAP becomes lead-in) |
 | `--device DEV` | /dev/sr0 | Drive |
 | `--out DIR` | cache dir | Explicit work directory (artifacts stay there; overrides `--keep`) |
 | `--keep` | off | Move cache artifacts to `~/accuburn/Kept` after a successful burn |

@@ -201,6 +201,22 @@ class CueTrack:
     performer: str = ""
     isrc: str = ""
     index01: str = ""
+    pregap: str = ""
+
+    def pregap_frames(self) -> int | None:
+        """PREGAP mm:ss:ff in CD frames; None when absent/invalid."""
+        if not self.pregap:
+            return None
+        parts = self.pregap.split(":")
+        if len(parts) != 3:
+            return None
+        try:
+            minutes, seconds, frames = (int(p) for p in parts)
+        except ValueError:
+            return None
+        if not (0 <= seconds < 60 and 0 <= frames < 75):
+            return None
+        return minutes * 4500 + seconds * 75 + frames
 
 
 @dataclass
@@ -282,6 +298,9 @@ def read_cue(path: Path) -> CueMeta:
             continue
         if upper.startswith("ISRC ") and track is not None:
             track.isrc = _cue_value(line[len("ISRC "):]).upper()
+            continue
+        if upper.startswith("PREGAP ") and track is not None:
+            track.pregap = line[len("PREGAP "):].strip()
             continue
         if upper.startswith("INDEX 01 ") and track is not None:
             track.index01 = line[len("INDEX 01 "):].strip()
@@ -748,8 +767,18 @@ def build_album(
     if gap_frames < 0:
         raise Flac2CdError("--gap cannot be negative")
     lead_frames = DEFAULT_GAP_FRAMES
+    inter_gap_frames = gap_frames
+    if cue_meta and cue_meta.tracks:
+        pregaps = [t.pregap_frames() for t in cue_meta.tracks]
+        if any(p is not None for p in pregaps):
+            # EAC-style CUE: each file holds the track audio plus the next
+            # PREGAP appended at its end, so the files are laid out contiguously
+            # and the first PREGAP becomes lead-in silence before track 1.
+            if pregaps[0] is not None:
+                lead_frames += pregaps[0]
+            inter_gap_frames = 0
     lead_samples = lead_frames * FRAME_SAMPLES
-    gap_samples = gap_frames * FRAME_SAMPLES
+    gap_samples = inter_gap_frames * FRAME_SAMPLES
     if shift_samples < 0:
         raise Flac2CdError(
             "this version only accepts shift >= 0 (delay the audio). "
@@ -855,7 +884,7 @@ def build_album(
         ))
         pos += frames
         if i != len(source_tracks):
-            pos += gap_frames
+            pos += inter_gap_frames
 
     if tail_seconds is None:
         requested_tail_frames = gap_frames
@@ -918,7 +947,7 @@ def build_album(
         upc=album_upc,
         tracks=tracks,
         lead_frames=lead_frames,
-        gap_frames=gap_frames,
+        gap_frames=inter_gap_frames,
         tail_frames=tail_frames,
         shift_samples=shift_samples,
         total_frames=total_frames,
@@ -1649,8 +1678,11 @@ def accuraterip_check(album: AlbumInfo,
     id1 = "%08x" % disc_id1
     id2 = "%08x" % disc_id2
 
-    # CDDB disc id: INDEX 01 positions (whipper adds the 150-frame delta)
-    cd_offsets = [t.start_frame for t in album.tracks]
+    # CDDB disc id: INDEX 01 relative to track 1 plus the 150-frame delta
+    # (whipper getCDDBValues); equals the absolute start_frame when the WAV
+    # lead is the standard 150 frames.
+    cd_offsets = [t.start_frame - album.lead_frames + DEFAULT_GAP_FRAMES
+                  for t in album.tracks]
     leadout_seconds = end // FRAMES_PER_SECOND
     cddb = "%08x" % int(DiscID(cd_offsets, leadout_seconds, n, leadout_seconds))
 
