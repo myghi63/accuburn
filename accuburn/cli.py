@@ -1673,11 +1673,12 @@ def accuraterip_check(album: AlbumInfo,
         return ("skipped",
                 "AccurateRip pre-check: whipper not installed; skipped.")
 
-    # AccurateRip uses INDEX 00 positions (track 1 at 0) and the disc-frame
-    # leadout; verified against whipper's table for a burned The Gathering.
-    offsets = [t.start_frame - album.lead_frames for t in album.tracks]
+    # AccurateRip: INDEX 01 positions relative to the physical lead-in start
+    # (150) and the disc-frame leadout; verified against whipper's table for
+    # a burned The Gathering and for the pregap-layout Saw album.
+    offsets = [t.start_frame - DEFAULT_GAP_FRAMES for t in album.tracks]
     n = len(offsets)
-    end = album.disc_frames
+    end = album.total_frames - DEFAULT_GAP_FRAMES
     disc_id1 = 0
     disc_id2 = 0
     for num, off in enumerate(offsets, 1):
@@ -1690,11 +1691,9 @@ def accuraterip_check(album: AlbumInfo,
     id1 = "%08x" % disc_id1
     id2 = "%08x" % disc_id2
 
-    # CDDB disc id: INDEX 01 relative to track 1 plus the 150-frame delta
-    # (whipper getCDDBValues); equals the absolute start_frame when the WAV
-    # lead is the standard 150 frames.
-    cd_offsets = [t.start_frame - album.lead_frames + DEFAULT_GAP_FRAMES
-                  for t in album.tracks]
+    # CDDB disc id: absolute INDEX 01 positions (whipper adds the 150-frame
+    # delta on top of its table-relative offsets).
+    cd_offsets = [t.start_frame for t in album.tracks]
     leadout_seconds = end // FRAMES_PER_SECOND
     cddb = "%08x" % int(DiscID(cd_offsets, leadout_seconds, n, leadout_seconds))
 
