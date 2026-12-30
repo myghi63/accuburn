@@ -772,8 +772,12 @@ def build_album(
         pregaps = [t.pregap_frames() for t in cue_meta.tracks]
         if any(p is not None for p in pregaps):
             # EAC-style CUE: each file holds the track audio plus the next
-            # PREGAP appended at its end, so the files are laid out contiguously
-            # and the first PREGAP becomes lead-in silence before track 1.
+            # PREGAP appended at its end, so the files are laid out
+            # contiguously and the first PREGAP becomes lead-in silence
+            # before track 1. The generated CUE emits it as a PREGAP line:
+            # cue2toc then places track 1's INDEX 01 at 150 + pregap on the
+            # disc (without the line it normalizes track 1 to 150 and the
+            # whole disc shifts by the pregap length).
             if pregaps[0] is not None:
                 lead_frames += pregaps[0]
             inter_gap_frames = 0
@@ -990,12 +994,20 @@ def build_album(
     lines.append(f'TITLE "{cue_text(album.title, field_name="album title")}"')
     lines.append(f'PERFORMER "{cue_text(album.artist, field_name="album artist")}"')
     lines.append(f'FILE "{WAV_NAME}" WAVE')
+    # EAC-style pregap: cue2toc needs the PREGAP line to place track 1's
+    # INDEX 01 at 150 + pregap; without it, track 1 is normalized to 150 and
+    # the whole disc shifts by the pregap length.
+    pregap1 = 0
+    if cue_meta and cue_meta.tracks:
+        pregap1 = cue_meta.tracks[0].pregap_frames() or 0
     for track in tracks:
         lines.append(f"  TRACK {track.index:02d} AUDIO")
         lines.append(f'    TITLE "{cue_text(track.title, field_name=f"track {track.index} title")}"')
         lines.append(f'    PERFORMER "{cue_text(track.artist, field_name=f"track {track.index} artist")}"')
         if track.isrc:
             lines.append(f"    ISRC {track.isrc}")
+        if track.index == 1 and pregap1:
+            lines.append(f"    PREGAP {cue_time(pregap1)}")
         lines.append(f"    INDEX 01 {cue_time(track.start_frame)}")
     cue_path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
